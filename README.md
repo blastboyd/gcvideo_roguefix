@@ -6,6 +6,12 @@
 > the problem in practice. Please don't flash this onto your device expecting a working
 > fix. This notice will be updated once hardware testing has been done.
 
+**How this was made:** the analysis, firmware changes, flashing tool and tests in this
+fork were written with **Claude, an AI assistant by Anthropic**, working with me
+(blastboyd). I directed the work and reviewed the explanations, but I'm not a firmware
+developer, and the code hasn't yet been reviewed by anyone with GCVideo experience.
+Please treat it accordingly. Feedback and reviews are welcome via an issue.
+
 This fork of [GCVideo](https://github.com/ikorb/gcvideo) fixes the HDMI signal blacking
 out for several seconds when a game changes video mode during play. *Star Wars Rogue
 Squadron II* is the most noticeable case. It was developed for the **Retro-Bit Prism**

@@ -1,5 +1,7 @@
 # Retro-Bit Prism: adjustable mode-switch blanking for GCVideo 3.1
 
+*The flashing tool and tests in this folder were written with Claude, an AI assistant by Anthropic. See the main README for details.*
+
 ## What's in here
 
 - This branch (`prism-modeswitch`) is GCVideo-DVI 3.1 plus a patch that adds two
