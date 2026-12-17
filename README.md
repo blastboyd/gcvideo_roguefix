@@ -1,3 +1,9 @@
+> **Rogue Squadron / Retro-Bit Prism fix:** this fork adds a fix for GCVideo 3.1 cutting the
+> HDMI signal (several seconds of black) when games change video mode mid-game, plus two new
+> menu options to control it. The fix lives on the
+> [`prism-modeswitch`](https://github.com/blastboyd/gcvideo_roguefix/tree/prism-modeswitch)
+> branch; `main` is an unchanged copy of the original project.
+
 # GCVideo #
 
 GCVideo is a small series of FPGA boards and VHDL projects
