@@ -1,0 +1,4 @@
+# Retro-Bit's updater and images extracted from it are not ours to publish
+*.exe
+*.bin
+stock/
