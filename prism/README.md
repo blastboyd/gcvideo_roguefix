@@ -105,7 +105,7 @@ the official updater, you may need to re-pair the IR remote afterwards.
 
 ### 5. Tune it
 
-Open the menu (L+R+X+Y), go to **Advanced**, then:
+Open the GCVideo menu, go to **Advanced**, then:
 
 - Start with **Mode Change Blank = Off** and **Mode Glitch Filter = 2**.
 - If the TV sometimes shows a wrong or squashed picture after a 240p↔480i switch,
