@@ -1,3 +1,71 @@
+# GCVideo 3.1 – Rogue Squadron fix (fork by blastboyd)
+
+> ⚠️ **Untested on real hardware.** These changes have only been checked with
+> compile checks and simulations. They have not yet been built and run on an actual
+> Retro-Bit Prism or any other GCVideo device, so it isn't known yet whether they fix
+> the problem in practice. Please don't flash this onto your device expecting a working
+> fix. This notice will be updated once hardware testing has been done.
+
+This fork of [GCVideo](https://github.com/ikorb/gcvideo) fixes the HDMI signal blacking
+out for several seconds when a game changes video mode during play. *Star Wars Rogue
+Squadron II* is the most noticeable case. It was developed for the **Retro-Bit Prism**
+for GameCube, which runs stock GCVideo for the `shuriken-v3-gc` target. The original
+project's README follows further below.
+
+## The problem
+
+Some games switch video modes mid-game. Rogue Squadron II does it between cutscenes and
+gameplay, and when you die. Since GCVideo 3.0, every detected mode change switches the
+output off for 3 frames. Switching the output off makes the TV think the cable was
+unplugged, so it has to detect the signal from scratch, which takes several seconds on
+many TVs. GCVideo 2.x did this only if you enabled it, and it was off by default, which
+is why older firmware didn't have the problem.
+
+3.1 also does this in cases where the TV wouldn't notice anything:
+- when only the console's mode changes, even if the signal sent to the TV stays the same
+  (for example 480i → 240p, both shown as 480p)
+- when a single glitched frame is detected as a "non-standard" mode while a game
+  reprograms its video output. This causes two blackouts in a row: one into the glitch
+  mode and one back out.
+
+## What this fork changes
+
+### Added: two new menu options
+
+Two new options have been added to the on-screen menu under **Settings → Advanced**.
+Stock GCVideo has neither:
+
+| Option | Values | Default | What it does |
+|---|---|---|---|
+| **Mode Change Blank** | Off, 1–7 frames | **Off** | How long the HDMI output is switched off when the mode sent to the TV changes. Off matches GCVideo 2.x. Set it to 1–3 if your TV sometimes misses a 240p ↔ 480i switch. |
+| **Mode Glitch Filter** | 1–4 frames | **2** | How long a new video mode must last before GCVideo reacts to it, so single glitched frames are ignored. 1 is the stock 3.1 behaviour. |
+
+Both are saved with your other settings, in previously unused bits of an existing
+settings byte. Settings stay compatible with stock 3.1 in both directions, so flashing
+back to stock doesn't break anything.
+
+### Changed: when the output is switched off
+
+- Stock 3.1 always switches the output off for 3 frames on *any* detected mode change.
+- This fork only does it when the mode **sent to the TV** changes, and only for as long
+  as *Mode Change Blank* is set (default: never).
+- Console-side changes the TV wouldn't notice (for example 480i → 240p, both shown as
+  480p) no longer cause a blackout.
+
+### Files changed
+
+- `Firmware/reblanker.c`: the mode-change handling
+- `Firmware/screen_advanced.c`, `menu.c`, `menu.h`: the two new menu options
+- `Firmware/settings-main.c`, `settings.h`: saving and loading the new settings
+
+## Prism tools and checks
+
+The [`prism/`](prism) folder contains a flashing tool for macOS and Linux, which does
+what Retro-Bit's Windows updater does. It also has a safe step-by-step update order and
+the automatic checks that run on every push. See [`prism/README.md`](prism/README.md).
+
+---
+
 # GCVideo #
 
 GCVideo is a small series of FPGA boards and VHDL projects
