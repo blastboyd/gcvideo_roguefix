@@ -45,6 +45,8 @@ enum {
   MENUITEM_SPOOFINTERLACE,
   MENUITEM_COLORMODE,
   MENUITEM_SAMPLERATEHACK,
+  MENUITEM_MODEBLANK,
+  MENUITEM_GLITCHFILTER,
   MENUITEM_EXIT
 };
 
@@ -66,6 +68,14 @@ static valueitem_t value_colormode      = { VALTYPE_COLORMODE, true,
 static valueitem_t value_sampleratehack = { VALTYPE_BOOL, true,
                                             { .field = { NULL, VIDEOIF_BIT_SAMPLERATEHACK, 0, VIFLAG_ALLMODES }} };
 
+static int  get_modeblank(void)      { return modeswitch_blank_frames; }
+static bool set_modeblank(int value) { modeswitch_blank_frames = value; return false; }
+static int  get_glitch(void)         { return modechange_stable_frames; }
+static bool set_glitch(int value)    { modechange_stable_frames = value; return false; }
+
+static valueitem_t value_modeblank = { VALTYPE_BLANKFRAMES,  false, {{ get_modeblank, set_modeblank }} };
+static valueitem_t value_glitch    = { VALTYPE_STABLEFRAMES, false, {{ get_glitch,    set_glitch    }} };
+
 /* --- menu definition --- */
 
 static void advanced_draw(menu_t *menu);
@@ -78,12 +88,14 @@ static menuitem_t advanced_items[] = {
   { "Digital Color Format", &value_colormode,      5, 0 },
   { "Report 240p as 480i",  &value_spoofinterlace, 6, 0 },
   { "Sample Rate Hack",     &value_sampleratehack, 7, 0 },
-  { "Exit",                 NULL,                  9, 0 },
+  { "Mode Change Blank",    &value_modeblank,      8, 0 },
+  { "Mode Glitch Filter",   &value_glitch,         9, 0 },
+  { "Exit",                 NULL,                 11, 0 },
 };
 
 static menu_t advanced_menu = {
   7, 9,
-  31, 11,
+  31, 13,
   advanced_draw,
   sizeof(advanced_items) / sizeof(*advanced_items),
   advanced_items

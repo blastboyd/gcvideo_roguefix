@@ -66,6 +66,16 @@ typedef struct {
 
 #define STOREDSET_MUTE    (1<<0)
 #define STOREDSET_CROP486 (1<<1)
+/* mode switch options live in the unused upper bits of the same byte,  */
+/* so the record layout and SETTINGS_VERSION stay compatible with 3.1.   */
+/* Stock firmware ignores these bits and always stores them as zero.    */
+#define STOREDSET_BLANK_SHIFT  2 // bits 2-4: blank frames 0-7
+#define STOREDSET_BLANK_MASK   (7 << STOREDSET_BLANK_SHIFT)
+#define STOREDSET_STABLE_SHIFT 5 // bits 5-6: stable frames, encoded so that
+#define STOREDSET_STABLE_MASK  (3 << STOREDSET_STABLE_SHIFT) // 0 means 2
+
+static uint8_t encode_stable(uint8_t frames) { return (uint8_t)((frames - 1) ^ 1); }
+static uint8_t decode_stable(uint8_t bits)   { return (uint8_t)((bits ^ 1) + 1); }
 
 /* number of lines per frame in each video mode */
 /* order matters! even are 60Hz, odd are 50Hz   */
@@ -106,6 +116,8 @@ uint16_t     scanline_strength;
 uint16_t     scanline_hybrid;
 minibool     scanline_custom;
 minibool     crop_486_to_480;
+uint8_t      modeswitch_blank_frames;
+uint8_t      modechange_stable_frames;
 
 static uint16_t current_setid;
 
@@ -256,6 +268,11 @@ void settings_load(void) {
 
   crop_486_to_480 = !!(set.st.mute_and_crop486 & STOREDSET_CROP486);
 
+  modeswitch_blank_frames  = (set.st.mute_and_crop486 & STOREDSET_BLANK_MASK)
+                             >> STOREDSET_BLANK_SHIFT;
+  modechange_stable_frames = decode_stable((set.st.mute_and_crop486 & STOREDSET_STABLE_MASK)
+                                           >> STOREDSET_STABLE_SHIFT);
+
   memcpy(video_settings, set.st.video_settings, sizeof(video_settings));
   video_settings_global = set.st.video_settings_global;
 
@@ -296,6 +313,10 @@ void settings_save(void) {
   if (crop_486_to_480) {
     set.st.mute_and_crop486 |= STOREDSET_CROP486;
   }
+  set.st.mute_and_crop486 |= (modeswitch_blank_frames << STOREDSET_BLANK_SHIFT) &
+                             STOREDSET_BLANK_MASK;
+  set.st.mute_and_crop486 |= (encode_stable(modechange_stable_frames) << STOREDSET_STABLE_SHIFT) &
+                             STOREDSET_STABLE_MASK;
   set.st.brightness            = picture_brightness;
   set.st.contrast              = picture_contrast;
   set.st.saturation            = picture_saturation;
@@ -377,6 +398,8 @@ void settings_init(void) {
   screen_x_shift    = 0;
   screen_y_shift    = 0;
   crop_486_to_480   = false;
+  modeswitch_blank_frames  = 0; // like 2.x: never cut the output
+  modechange_stable_frames = 2; // ignore single-frame mode glitches
 
   /* initialize scanline profiles */
   scanline_selected_profile = 1;

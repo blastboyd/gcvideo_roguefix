@@ -67,6 +67,8 @@ extern uint16_t     scanline_strength;
 extern uint16_t     scanline_hybrid;
 extern minibool     scanline_custom;
 extern minibool     crop_486_to_480;
+extern uint8_t      modeswitch_blank_frames;  // 0-7, 0 = never cut the output
+extern uint8_t      modechange_stable_frames; // 1-4, frames a new mode must last
 
 void set_all_modes(uint32_t flag, bool state);
 void update_scanlines(void);

@@ -55,11 +55,26 @@ static const VideoParameters_t ModeParameters[] = {
   // no entry for non-standard modes needed, array isn't accessed when one is used
 };
 
+/* Mode change handling (adjustable in Advanced Settings):
+ *  - modechange_stable_frames: a new input/output mode must be seen for this
+ *    many consecutive frames before it is acted on. Filters out glitched
+ *    frames while a game reprograms the video interface, which 3.1 would
+ *    detect as a "non-standard" mode and switch twice. 1 = 3.1 behaviour.
+ *  - modeswitch_blank_frames: frames the output is switched off when the
+ *    OUTPUT mode changes. This tri-states the TMDS lines, so the TV sees the
+ *    cable as unplugged and re-detects the source (slow on many TVs).
+ *    3.1 always used 3 (also on input-only changes), 2.x defaulted to 0.
+ *    Some TVs miss 240p<->480i switches with 0. */
+
 static video_mode_t prev_inmode  = VIDMODE_NONSTANDARD;
 static video_mode_t prev_outmode = VIDMODE_NONSTANDARD;
+static video_mode_t cand_inmode  = VIDMODE_NONSTANDARD;
+static video_mode_t cand_outmode = VIDMODE_NONSTANDARD;
+static uint8_t      cand_frames;
 static uint32_t     prev_xres    = 0;
 static uint32_t     prev_yres    = 0;
 static uint8_t      disable_frames;
+static bool         first_mode   = true;
 
 static uint32_t min(uint32_t a, uint32_t b) {
   if (a < b) {
@@ -69,55 +84,75 @@ static uint32_t min(uint32_t a, uint32_t b) {
   return b;
 }
 
-static void check_modechange(uint32_t cur_xres, uint32_t cur_yres,
+static void enable_output(void) {
+  if ((video_settings_global & VIDEOIF_SET_COLORMODE_MASK) ==
+      VIDEOIF_SET_COLORMODE_Y422) {
+    VIDEOIF->osd_bg = 0;
+  } else {
+    VIDEOIF->osd_bg = osdbg_settings;
+  }
+}
+
+/* returns true if the current mode is confirmed and the timing registers
+ * may be updated, false if a mode change is still being debounced */
+static bool check_modechange(uint32_t cur_xres, uint32_t cur_yres,
                              video_mode_t inmode, video_mode_t outmode) {
-  /* check for changes of the input/output modes */
-  bool inmode_changed  = false;
-  bool outmode_changed = false;
-
-  if (inmode != prev_inmode) {
-    inmode_changed = true;
-  }
-
-  if (outmode != prev_outmode) {
-    outmode_changed = true;
-  }
-
+  /* re-enable output once a blanking period has run out */
   if (disable_frames > 0) {
-    /* still disabled, count down */
     disable_frames--;
-
     if (disable_frames == 0) {
-      /* done, reenable */
-      if (inmode_changed) {
-        pad_set_irq(PAD_VIDEOCHANGE);
-      }
-
-      if (outmode_changed) {
-        update_infoframe(outmode);
-      }
-
-      prev_inmode  = inmode;
-      prev_outmode = outmode;
-      /* enable output again */
-      if ((video_settings_global & VIDEOIF_SET_COLORMODE_MASK) ==
-          VIDEOIF_SET_COLORMODE_Y422) {
-        VIDEOIF->osd_bg = 0;
-      } else {
-        VIDEOIF->osd_bg = osdbg_settings;
-      }
+      enable_output();
     }
-  } else if (inmode_changed || outmode_changed) {
-    /* first detection of mode change, disable output for three frames */
-    /* (avoids missed mode switches on some TVs, e.g. from 480i to 240p) */
-    disable_frames = 3;
-    VIDEOIF->osd_bg = VIDEOIF_OSDBG_DISABLE_OUTPUT;
-  } else if (prev_xres != cur_xres || prev_yres != cur_yres) {
-    /* input resolution changed, just set videochange to trigger resbox */
-    pad_set_irq(PAD_VIDEOCHANGE);
-    prev_xres = cur_xres;
-    prev_yres = cur_yres;
   }
+
+  if (inmode == prev_inmode && outmode == prev_outmode) {
+    /* no mode change (or a glitch that went away again) */
+    cand_frames = 0;
+
+    if (prev_xres != cur_xres || prev_yres != cur_yres) {
+      /* input resolution changed, just set videochange to trigger resbox */
+      pad_set_irq(PAD_VIDEOCHANGE);
+      prev_xres = cur_xres;
+      prev_yres = cur_yres;
+    }
+    return true;
+  }
+
+  /* mode differs from the confirmed one - debounce it */
+  if (inmode != cand_inmode || outmode != cand_outmode) {
+    cand_inmode  = inmode;
+    cand_outmode = outmode;
+    cand_frames  = 1;
+  } else if (cand_frames < 255) {
+    cand_frames++;
+  }
+
+  if (!first_mode && cand_frames < modechange_stable_frames) {
+    /* not stable yet, keep using the previous settings */
+    return false;
+  }
+
+  /* confirmed mode change */
+  if (outmode != prev_outmode) {
+    update_infoframe(outmode);
+
+    if (modeswitch_blank_frames > 0 && !first_mode) {
+      /* give the TV a clear break so it notices the new mode */
+      disable_frames  = modeswitch_blank_frames;
+      VIDEOIF->osd_bg = VIDEOIF_OSDBG_DISABLE_OUTPUT;
+    }
+  }
+
+  /* inform the main loop (switches linedoubler/bypass settings, resbox) */
+  pad_set_irq(PAD_VIDEOCHANGE);
+
+  prev_inmode  = inmode;
+  prev_outmode = outmode;
+  prev_xres    = cur_xres;
+  prev_yres    = cur_yres;
+  cand_frames  = 0;
+  first_mode   = false;
+  return true;
 }
 
 void update_reblanker(void) {
@@ -134,7 +169,10 @@ void update_reblanker(void) {
   video_mode_t cur_inmode  = detect_input_videomode();
   video_mode_t cur_outmode = detect_output_videomode();
 
-  check_modechange(cur_xres, cur_yres, cur_inmode, cur_outmode);
+  if (!check_modechange(cur_xres, cur_yres, cur_inmode, cur_outmode)) {
+    /* mode change not confirmed yet, leave the output timing alone */
+    return;
+  }
 
   /* if input mode is nonstandard, enable bypass instead of trying to fix it */
   if (cur_inmode == VIDMODE_NONSTANDARD) {

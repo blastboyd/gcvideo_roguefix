@@ -65,6 +65,8 @@ static const cliprange_t clipranges[] = {
   [ VALTYPE_SLPROFILE ]    = {     1,    3 -1 },
   [ VALTYPE_SLINDEX ]      = {    16,  235 -1 },
   [ VALTYPE_COLORMODE ]    = {     0,    3 -1 },
+  [ VALTYPE_BLANKFRAMES ]  = {     0,    7 -1 },
+  [ VALTYPE_STABLEFRAMES ] = {     1,    4 -1 },
 };
 
 static const uint8_t value_widths[] = {
@@ -80,6 +82,8 @@ static const uint8_t value_widths[] = {
   [ VALTYPE_SLPROFILE ]    = 6,
   [ VALTYPE_SLINDEX ]      = 6,
   [ VALTYPE_COLORMODE ]    = 7,
+  [ VALTYPE_BLANKFRAMES ]  = 6,
+  [ VALTYPE_STABLEFRAMES ] = 6,
 };
 
 /* (un)draw marker on a menu item */
@@ -215,6 +219,7 @@ static void print_value(menu_t *menu, unsigned int itemnum) {
   case VALTYPE_BYTE:
   case VALTYPE_SBYTE_99:
   case VALTYPE_SLINDEX:
+  case VALTYPE_STABLEFRAMES:
     printf("%4d", value);
     break;
 
@@ -235,6 +240,7 @@ static void print_value(menu_t *menu, unsigned int itemnum) {
 
   case VALTYPE_SLPROFILEOFF:
   case VALTYPE_SLPROFILE:
+  case VALTYPE_BLANKFRAMES:
     if (value) {
       printf("%4d", value);
     } else {
